@@ -18,7 +18,7 @@ function amount(food, grams) {
 const messages = {
   'bad-weight': 'Enter a weight between 35 and 160 kg (77 to 352 lb).',
   'no-staple': 'Pick at least one food for lunches and dinners.',
-'short-race': ({ low, high }) => `You don't need two days of loading. For races under 90 minutes, the usual advice covers only the day before: about ${low} to ${high} g of carbs for you. Eat meals you already know sit well.`,
+  'short-race': ({ low, high }) => `You don't need two days of loading. For races under 90 minutes, the usual advice covers only the day before: about ${low} to ${high} g of carbs for you. Eat meals you already know sit well.`,
 };
 
 function render() {
