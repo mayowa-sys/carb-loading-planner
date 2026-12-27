@@ -31,8 +31,8 @@ test('no plate goes over 450 g of a staple', () => {
   for (const d of p.days) for (const m of d.meals) for (const x of m.parts) assert.ok(x.grams <= 450);
 });
 
-test('a short race gets told it does not need this', () => {
-  assert.equal(makePlan({ weightKg: 70, longRace: false }).status, 'not-needed');
+test('a short race gets a one-day range instead of a two-day plan', () => {
+  assert.deepEqual(makePlan({ weightKg: 70, longRace: false }), { status: 'short-race', low: 420, high: 840 });
 });
 
 test('bad input gets a reason, never a plan', () => {
@@ -54,3 +54,13 @@ test('shopping list turns cooked rice into the right dry weight', () => {
 });
 
 test('pounds convert', () => assert.ok(Math.abs(toKg(154, 'lb') - 69.85) < 0.01));
+
+test('portions are ones a person would serve', () => {
+  for (let kg = 45; kg <= 110; kg += 5) for (const s of STAPLES) {
+    for (const d of makePlan({ weightKg: kg, staples: [s] }).days) for (const m of d.meals) for (const x of m.parts) {
+      const { each, liquid } = FOODS[x.food];
+      if (liquid) assert.equal(x.grams % 150, 0);
+      if (each) assert.equal(x.grams % each, 0, `${x.grams} g ${x.food}`);
+    }
+  }
+});

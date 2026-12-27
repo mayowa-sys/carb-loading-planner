@@ -8,23 +8,24 @@ export const FOODS = {
   potato:   { name: 'potato, boiled',       carb: 20.0, fdc: 170440 },
   couscous: { name: 'couscous, cooked',     carb: 23.2, fdc: 169700, dry: { name: 'couscous, dry', carb: 77.4 } },
   oats:     { name: 'oats, dry weight',     carb: 67.7, fdc: 173904 },
-  bread:    { name: 'white bread',          carb: 49.4, fdc: 174924, unit: ['slice', 30] },
-  banana:   { name: 'banana, peeled',       carb: 22.8, fdc: 173944, unit: ['banana', 120] },
-  dates:    { name: 'dates, stoned',        carb: 75.0, fdc: 168191, unit: ['date', 24] },
-  honey:    { name: 'honey',                carb: 82.4, fdc: 169640, unit: ['teaspoon', 7] },
-  jam:      { name: 'jam',                  carb: 68.9, fdc: 169641, unit: ['tablespoon', 20] },
+  bread:    { name: 'white bread', one: 'slice of white bread', many: 'slices of white bread', carb: 49.4, fdc: 174924, each: 30 },
+  banana:   { name: 'bananas, peeled', one: 'banana', many: 'bananas', carb: 22.8, fdc: 173944, each: 120 },
+  dates:    { name: 'dates, stoned', one: 'date', many: 'dates', carb: 75.0, fdc: 168191, each: 24 },
+  honey:    { name: 'honey', one: 'teaspoon of honey', many: 'teaspoons of honey', carb: 82.4, fdc: 169640, each: 7 },
+  jam:      { name: 'jam', one: 'tablespoon of jam', many: 'tablespoons of jam', carb: 68.9, fdc: 169641, each: 20 },
   juice:    { name: 'orange juice',         carb: 10.4, fdc: 169098, liquid: true },
 };
 export const STAPLES = ['rice', 'pasta', 'yam', 'plantain', 'potato', 'couscous'];
 
-// [food, largest sensible portion in grams, step]. Filled in this order until the meal reaches its share.
+// [food, largest sensible portion in grams, step]. Steps are whole slices, bananas or 150 ml glasses,
+// because nobody pours 50 ml of juice. Filled in this order until the meal reaches its share.
 const slots = (breakfast, lunch, dinner) => [
-  ['Breakfast', 0.22, [breakfast === 'bread' ? ['bread', 150, 30] : ['oats', 120, 10], ['banana', 240, 120], ['honey', 28, 7], ['juice', 300, 50]]],
-  ['Morning snack', 0.12, [['bread', 90, 30], ['jam', 60, 10], ['juice', 300, 50]]],
-  ['Lunch', 0.22, [[lunch, 450, 10], ['juice', 400, 50]]],
-  ['Afternoon snack', 0.12, [['banana', 120, 120], ['dates', 72, 24], ['juice', 300, 50]]],
-  ['Dinner', 0.22, [[dinner, 450, 10], ['juice', 400, 50]]],
-  ['Evening', 0.10, [['bread', 90, 30], ['honey', 28, 7], ['juice', 300, 50]]],
+  ['Breakfast', 0.22, [breakfast === 'bread' ? ['bread', 150, 30] : ['oats', 120, 10], ['banana', 240, 120], ['honey', 28, 7], ['juice', 300, 150]]],
+  ['Morning snack', 0.12, [['bread', 90, 30], ['jam', 60, 20], ['juice', 300, 150]]],
+  ['Lunch', 0.22, [[lunch, 450, 10], ['juice', 450, 150]]],
+  ['Afternoon snack', 0.12, [['banana', 120, 120], ['dates', 72, 24], ['juice', 300, 150]]],
+  ['Dinner', 0.22, [[dinner, 450, 10], ['juice', 450, 150]]],
+  ['Evening', 0.10, [['bread', 90, 30], ['honey', 28, 7], ['juice', 300, 150]]],
 ];
 
 const carbsIn = (food, grams) => (FOODS[food].carb * grams) / 100;
@@ -53,7 +54,8 @@ export function makePlan({ weightKg, gramsPerKg = 10, longRace = true, staples =
   if (!Number.isFinite(weightKg) || weightKg < 35 || weightKg > 160) {
     return { status: 'bad-weight' };
   }
-  if (!longRace) return { status: 'not-needed' };
+  // Under 90 minutes the advice is one day of 6 to 12 g per kg, not two days of loading.
+  if (!longRace) return { status: 'short-race', low: Math.round(weightKg * 6), high: Math.round(weightKg * 12) };
   const chosen = staples.filter((s) => STAPLES.includes(s));
   if (chosen.length === 0) return { status: 'no-staple' };
 
@@ -79,9 +81,9 @@ export function shoppingList(days) {
   const sum = {};
   for (const day of days) for (const meal of day.meals) for (const p of meal.parts) sum[p.food] = (sum[p.food] || 0) + p.grams;
   return Object.entries(sum).map(([food, grams]) => {
-    const { dry, name, liquid, unit } = FOODS[food];
+    const { dry, name, liquid } = FOODS[food];
     // Cooking adds water, not carbs, so the dry weight is whatever holds the same carbs.
     if (dry) return { name: dry.name, amount: Math.ceil(carbsIn(food, grams) / dry.carb * 10) * 10, liquid: false };
-    return { name, amount: grams, liquid: !!liquid, count: unit ? [Math.round(grams / unit[1]), unit[0]] : null };
+    return { food, name, amount: grams, liquid: !!liquid };
   });
 }

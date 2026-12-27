@@ -5,18 +5,20 @@ const form = $('form');
 const result = $('result');
 const pick = (name) => form.querySelector(`input[name=${name}]:checked`).value;
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };
-const plural = (n, word) => `${n} ${n === 1 ? word : word + 's'}`;
 
-function amount({ food, grams }) {
-  const { name, unit, liquid } = FOODS[food];
-  const count = unit ? ` (about ${plural(Math.round(grams / unit[1]), unit[0])})` : '';
-  return `${grams} ${liquid ? 'ml' : 'g'} ${name}${count}`;
+// Say it the way you'd count it in a kitchen, with grams in brackets.
+function amount(food, grams) {
+  const { name, one, many, each, liquid } = FOODS[food];
+  if (liquid) return `${grams} ml ${name}`;
+  if (!each) return `${grams} g ${name}`;
+  const n = Math.round(grams / each);
+  return `${n} ${n === 1 ? one : many} (${grams} g)`;
 }
 
 const messages = {
   'bad-weight': 'Enter a weight between 35 and 160 kg (77 to 352 lb).',
   'no-staple': 'Pick at least one food for lunches and dinners.',
-  'not-needed': "You probably don't need to carb-load. The advice is for events over 90 minutes. For a shorter race, eat your normal meals and have something familiar beforehand.",
+'short-race': ({ low, high }) => `You don't need two days of loading. For races under 90 minutes, the usual advice covers only the day before: about ${low} to ${high} g of carbs for you. Eat meals you already know sit well.`,
 };
 
 function render() {
@@ -29,7 +31,11 @@ function render() {
     gramsPerKg: level, longRace: pick('long') === 'yes', staples, breakfast: pick('breakfast'),
   });
   result.replaceChildren();
-  if (plan.status !== 'ok') { result.append(el('p', messages[plan.status], 'note')); return; }
+  if (plan.status !== 'ok') {
+    const m = messages[plan.status];
+    result.append(el('p', typeof m === 'function' ? m(plan) : m, 'note'));
+    return;
+  }
 
   const lead = el('p', '', 'target');
   lead.append('Aim for about ', el('strong', `${plan.target} g of carbs a day`), ' for the two days before your race.');
@@ -48,7 +54,7 @@ function render() {
       const title = el('h3', meal.name);
       title.append(el('span', `${Math.round(meal.carbs)} g`));
       const list = el('ul');
-      meal.parts.forEach((p) => list.append(el('li', amount(p))));
+      meal.parts.forEach((p) => list.append(el('li', amount(p.food, p.grams))));
       box.append(title, list);
       card.append(box);
     });
@@ -58,7 +64,7 @@ function render() {
   const shop = el('section', '', 'shop');
   shop.append(el('h2', 'Shopping list for both days'));
   const items = el('ul');
-  plan.shopping.forEach((s) => items.append(el('li', `${s.amount} ${s.liquid ? 'ml' : 'g'} ${s.name}${s.count ? ` (about ${plural(...s.count)})` : ''}`)));
+  plan.shopping.forEach((s) => items.append(el('li', s.food ? amount(s.food, s.amount) : `${s.amount} g ${s.name}`)));
   const copy = el('button', 'Copy plan');
   copy.type = 'button';
   copy.addEventListener('click', async () => {
