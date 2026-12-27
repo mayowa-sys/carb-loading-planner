@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carb-loading meal planner: real meals for the two days before your race</title>
+<meta name="description" content="Enter your weight and pick foods you like. Get two days of meals that reach your carb-loading target, with a shopping list.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍚</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>What do I eat before my race?</h1>
+    <p class="lead">Carb loading is usually given as a number, like 700 g a day. This turns the number into meals you'd cook.</p>
+  </header>
+
+  <form id="form" novalidate>
+    <div class="field">
+      <label for="weight">Your weight</label>
+      <div class="weight">
+        <input id="weight" type="number" inputmode="decimal" value="70" min="35" max="350" step="0.5">
+        <select id="unit" aria-label="Weight unit"><option value="kg">kg</option><option value="lb">lb</option></select>
+      </div>
+    </div>
+
+    <fieldset>
+      <legend>How long will you be racing?</legend>
+      <div class="chips">
+        <label><input type="radio" name="long" value="yes" checked><span>Over 90 minutes</span></label>
+        <label><input type="radio" name="long" value="no"><span>Under 90 minutes</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Lunches and dinners you'd enjoy <small>pick up to four</small></legend>
+      <div class="chips" id="staples">
+        <label><input type="checkbox" value="rice" checked><span>Rice</span></label>
+        <label><input type="checkbox" value="pasta"><span>Pasta</span></label>
+        <label><input type="checkbox" value="yam"><span>Yam</span></label>
+        <label><input type="checkbox" value="plantain" checked><span>Plantain</span></label>
+        <label><input type="checkbox" value="potato"><span>Potato</span></label>
+        <label><input type="checkbox" value="couscous"><span>Couscous</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Breakfast</legend>
+      <div class="chips">
+        <label><input type="radio" name="breakfast" value="oats" checked><span>Oats</span></label>
+        <label><input type="radio" name="breakfast" value="bread"><span>Bread</span></label>
+      </div>
+    </fieldset>
+
+    <div class="field">
+      <label for="level">How hard to load: <output id="levelText" for="level"></output></label>
+      <input id="level" type="range" min="8" max="12" step="1" value="10">
+      <div class="ends"><span>Gentler</span><span>Full</span></div>
+    </div>
+  </form>
+
+  <section id="result" aria-live="polite"></section>
+
+  <footer>
+    <h2>Where the numbers come from</h2>
+    <p>Reviews of sports nutrition research commonly give 10 to 12 g of carbohydrate per kg of body weight a day, for 36 to 48 hours before events over 90 minutes (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11901785/">review</a>). 8 and 9 are below that range, for people who struggle to eat that much.</p>
+    <p>Food values are from <a href="https://fdc.nal.usda.gov/">USDA FoodData Central</a>. Sauces and protein aren't counted, so keep portions of those small. Practise this before a long training run, not for the first time before a race.</p>
+    <p><strong>If you have diabetes or another condition that affects how you eat, talk to a clinician first.</strong> This is general information, not medical advice.</p>
+    <p class="small">Prototype. Nothing you type leaves your browser.</p>
+  </footer>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
