@@ -1,4 +1,4 @@
-import { makePlan, toKg, FOODS } from './planner.js';
+import { makePlan, loadingDays, shoppingList, toKg, FOODS } from './planner.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('form');
@@ -15,7 +15,16 @@ function amount(food, grams) {
   return `${n} ${n === 1 ? one : many} (${grams} g)`;
 }
 
+// In the shop you buy a jar of honey, not 14 teaspoons.
+const toBuy = (s) => (s.food && !['honey', 'jam'].includes(s.food) ? amount(s.food, s.amount) : `${s.amount} g ${s.name}`);
+
+const pad = (n) => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const dayName = (iso) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
+
 const messages = {
+  past: 'That race date has passed. Pick a new one, or clear it to see the plan without dates.',
+  today: "Your race is today, so there's no time left to load. Eat a breakfast you know sits well, and good luck.",
   'bad-weight': 'Enter a weight between 35 and 160 kg (77 to 352 lb).',
   'no-staple': 'Pick at least one food for lunches and dinners.',
   'short-race': ({ low, high }) => `You don't need two days of loading. For races under 90 minutes, the usual advice covers only the day before: about ${low} to ${high} g of carbs for you. Eat meals you already know sit well.`,
@@ -37,18 +46,26 @@ function render() {
     return;
   }
 
+  const when = loadingDays($('race').value, today());
+  if (messages[when.status]) { result.append(el('p', messages[when.status], 'note')); return; }
+  const late = when.status === 'tomorrow';
+  const shown = late ? [plan.days[1]] : plan.days;
+
   const lead = el('p', '', 'target');
-  lead.append('Aim for about ', el('strong', `${plan.target} g of carbs a day`), ' for the two days before your race.');
+  lead.append('Aim for about ', el('strong', `${plan.target} g of carbs${late ? '' : ' a day'}`), late ? ' today, because your race is tomorrow.' : ' for the two days before your race.');
   const plates = Math.round(plan.target / (FOODS.rice.carb * 2));
   result.append(lead, el('p', `That's like ${plates} plates of rice (200 g each), which is why it needs a plan.`, 'sub'));
 
-  const short = Math.max(...plan.days.map((d) => d.short));
-  if (short) result.append(el('p', `This plan falls about ${short} g a day short. We cap each plate at 450 g of cooked food. Swap potato, couscous or yam for plantain, pasta or rice, or choose a gentler level.`, 'note'));
+  if (late) result.append(el('p', "Loading usually takes two days, so this is a late start. Don't try to eat both days at once.", 'note'));
+  const short = Math.max(...shown.map((d) => d.short));
+  if (short) result.append(el('p', `This plan falls about ${short} g a day short. We cap each plate at 450 g of cooked food. ${plan.swap ? `More ${plan.swap} would get you closer, or you could choose a gentler level.` : 'Try a gentler level.'}`, 'note'));
 
   const days = el('div', '', 'days');
-  plan.days.forEach((day, i) => {
+  shown.forEach((day, n) => {
+    const i = late ? 1 : n;
+    const label = i === 0 ? 'Two days before' : 'The day before';
     const card = el('section', '', 'day');
-    card.append(el('h2', i === 0 ? 'Two days before' : 'The day before'), el('div', `${Math.round(day.total)} g of carbs`, 'small'));
+    card.append(el('h2', when.dates ? dayName(when.dates[i]) : label), el('div', `${when.dates ? `${label}, ` : ''}${Math.round(day.total)} g of carbs`, 'small'));
     day.meals.forEach((meal) => {
       const box = el('div', '', 'meal');
       const title = el('h3', meal.name);
@@ -56,15 +73,16 @@ function render() {
       const list = el('ul');
       meal.parts.forEach((p) => list.append(el('li', amount(p.food, p.grams))));
       box.append(title, list);
+      if (meal.idea) box.append(el('p', `Idea: ${meal.idea}`, 'idea'));
       card.append(box);
     });
     days.append(card);
   });
 
   const shop = el('section', '', 'shop');
-  shop.append(el('h2', 'Shopping list for both days'));
+  shop.append(el('h2', late ? 'Shopping list' : 'Shopping list for both days'));
   const items = el('ul');
-  plan.shopping.forEach((s) => items.append(el('li', s.food ? amount(s.food, s.amount) : `${s.amount} g ${s.name}`)));
+  shoppingList(shown).forEach((s) => items.append(el('li', toBuy(s))));
   const copy = el('button', 'Copy plan');
   copy.type = 'button';
   copy.addEventListener('click', async () => {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makePlan, FOODS, STAPLES, toKg } from './planner.js';
+import { makePlan, loadingDays, FOODS, STAPLES, toKg } from './planner.js';
 
 test('70 kg at 10 g/kg aims for 700 g and lands within 5%', () => {
   const p = makePlan({ weightKg: 70 });
@@ -63,4 +63,38 @@ test('portions are ones a person would serve', () => {
       if (each) assert.equal(x.grams % each, 0, `${x.grams} g ${x.food}`);
     }
   }
+});
+
+test('two chosen foods do not give two identical days', () => {
+  for (const pair of [['rice', 'plantain'], ['yam', 'pasta'], ['potato', 'couscous']]) {
+    const [a, b] = makePlan({ weightKg: 70, staples: pair }).days;
+    assert.notDeepEqual(a.meals[2].parts, b.meals[2].parts);
+  }
+});
+
+test('every lunch and dinner has a dish idea, and one food gets different ideas', () => {
+  for (const s of STAPLES) {
+    const p = makePlan({ weightKg: 70, staples: [s] });
+    for (const d of p.days) for (const i of [2, 4]) assert.ok(d.meals[i].idea, s);
+    assert.notEqual(p.days[0].meals[2].idea, p.days[0].meals[4].idea);
+  }
+});
+
+test('race date gives the right days, including month and year ends', () => {
+  assert.deepEqual(loadingDays('2027-01-01', '2026-12-27'), { status: 'ok', dates: ['2026-12-30', '2026-12-31'] });
+  assert.deepEqual(loadingDays('2028-03-01', '2028-02-01'), { status: 'ok', dates: ['2028-02-28', '2028-02-29'] });
+  assert.equal(loadingDays('', '2026-12-27').status, 'no-date');
+});
+
+test('a race tomorrow, today or in the past is handled', () => {
+  assert.deepEqual(loadingDays('2026-12-28', '2026-12-27'), { status: 'tomorrow', dates: [null, '2026-12-27'] });
+  assert.equal(loadingDays('2026-12-27', '2026-12-27').status, 'today');
+  assert.equal(loadingDays('2026-12-26', '2026-12-27').status, 'past');
+});
+
+test('a swap is only suggested when it would add carbs', () => {
+  assert.equal(makePlan({ weightKg: 95, gramsPerKg: 12, staples: ['plantain'] }).swap, null);
+  const p = makePlan({ weightKg: 95, gramsPerKg: 12, staples: ['potato'] });
+  assert.equal(p.swap, 'plantain');
+  assert.ok(makePlan({ weightKg: 95, gramsPerKg: 12, staples: [p.swap] }).days[0].short < p.days[0].short);
 });

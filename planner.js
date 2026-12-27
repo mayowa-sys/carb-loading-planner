@@ -17,6 +17,16 @@ export const FOODS = {
 };
 export const STAPLES = ['rice', 'pasta', 'yam', 'plantain', 'potato', 'couscous'];
 
+// What to make with each main food. Only the main food is counted, so sauces and protein stay small.
+const IDEAS = {
+  rice: ['rice with tomato stew and grilled chicken', 'egg fried rice with prawns'],
+  pasta: ['pasta with tomato and basil sauce', 'pasta with prawns, garlic and tomato'],
+  yam: ['boiled yam with egg sauce', 'yam with fish and tomato stew'],
+  plantain: ['baked plantain with egg sauce', 'baked plantain with grilled fish'],
+  potato: ['boiled potatoes with baked fish', 'potatoes with chicken and tomato stew'],
+  couscous: ['couscous with chicken and roast peppers', 'couscous with prawns and tomato'],
+};
+
 // [food, largest sensible portion in grams, step]. Steps are whole slices, bananas or 150 ml glasses,
 // because nobody pours 50 ml of juice. Filled in this order until the meal reaches its share.
 const slots = (breakfast, lunch, dinner) => [
@@ -60,21 +70,42 @@ export function makePlan({ weightKg, gramsPerKg = 10, longRace = true, staples =
   if (chosen.length === 0) return { status: 'no-staple' };
 
   const target = Math.round(weightKg * gramsPerKg);
+  const used = {}; // how many times each food has come up, so its dish ideas take turns
   const days = [0, 1].map((d) => {
-    const lunch = chosen[(d * 2) % chosen.length];
-    const dinner = chosen[(d * 2 + 1) % chosen.length];
+    // With exactly two foods, swap them on day two so the days aren't identical.
+    const start = d * 2 + (chosen.length === 2 ? d : 0);
+    const lunch = chosen[start % chosen.length];
+    const dinner = chosen[(start + 1) % chosen.length];
     let carry = 0; // what one meal can't hold moves to the next
     const meals = slots(breakfast, lunch, dinner).map(([name, share, items]) => {
       const want = target * share + carry;
       const parts = fillMeal(want, items);
       const carbs = parts.reduce((n, p) => n + p.carbs, 0);
       carry = want - carbs;
-      return { name, parts, carbs };
+      const main = items[0][0];
+      if (!IDEAS[main]) return { name, parts, carbs };
+      used[main] = (used[main] || 0) + 1;
+      return { name, parts, carbs, idea: IDEAS[main][(used[main] - 1) % 2] };
     });
     const total = meals.reduce((n, m) => n + m.carbs, 0);
     return { meals, total, short: total < target * 0.95 ? Math.round(target - total) : 0 };
   });
-  return { status: 'ok', target, days, shopping: shoppingList(days) };
+  // Plantain has the most carbs per plate, so it's the swap that helps, unless it's all they picked.
+  const swap = chosen.every((s) => s === 'plantain') ? null : 'plantain';
+  return { status: 'ok', target, days, swap, shopping: shoppingList(days) };
+}
+
+// Dates are plain YYYY-MM-DD strings, worked out in UTC so clock changes can't move a day.
+export function loadingDays(race, today) {
+  if (!race) return { status: 'no-date' };
+  const DAY = 86400000;
+  const at = (iso) => Date.parse(`${iso}T00:00:00Z`);
+  const before = (n) => new Date(at(race) - n * DAY).toISOString().slice(0, 10);
+  const left = Math.round((at(race) - at(today)) / DAY);
+  if (left < 0) return { status: 'past' };
+  if (left === 0) return { status: 'today' };
+  if (left === 1) return { status: 'tomorrow', dates: [null, before(1)] };
+  return { status: 'ok', dates: [before(2), before(1)] };
 }
 
 export function shoppingList(days) {
